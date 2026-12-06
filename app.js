@@ -88,7 +88,7 @@ function loadEditor(){
   $('practiceTask').hidden=!(mode==='tutorial'&&exerciseMode==='practice');$('practiceTask').textContent=active.practice?.task||'';
   expected=mode==='bank'?toResult(active.expected):exerciseMode==='practice'?toResult(active.practice.expected):null;
   $('expectedTab').disabled=!expected;actual=null;page=0;resultTab=expected&&mode==='bank'?'expected':'actual';
-  setStatus(mode==='tutorial'&&exerciseMode==='practice'?'只改一小步，再运行看看；预期结果已提前准备好。':'先读懂每一部分，再运行看看。');renderResults();updateButtons();
+  setStatus(mode==='tutorial'&&exerciseMode==='practice'?'只改一小步，再运行看看；预期结果已提前准备好。':'先读懂每一部分，再运行看看。');resetWorkbench();renderResults();updateButtons();
 }
 function toResult(r){return r?{columns:r.columns,values:r.rows,truncated:r.truncated}:null;}
 function switchExercise(next){if(!active||mode!=='tutorial'||(next==='practice'&&!active.practice))return;rememberDraft();exerciseMode=next;$('dataIntro').hidden=true;$('codePanel').hidden=false;loadEditor();save();}
@@ -106,7 +106,7 @@ $('editor').addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run(false);}
   if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const input=e.target;input.setRangeText('    ',input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input'));}
 });
-function updateButtons(){$('runBtn').disabled=!ready||busy||!active;$('traceBtn').disabled=$('readingTraceBtn').disabled=!ready||busy||!active;$('checkBtn').disabled=!ready||busy||!active||exerciseMode==='card'||(mode==='tutorial'&&exerciseMode!=='practice');$('checkBtn').textContent=mode==='tutorial'?'检查这一小步':'检查答案';}
+function updateButtons(){$('runBtn').disabled=!ready||busy||!active;$('traceBtn').disabled=$('readingTraceBtn').disabled=!ready||busy||!active;$('checkBtn').disabled=!ready||busy||!active||exerciseMode==='card'||(mode==='tutorial'&&exerciseMode!=='practice');$('checkBtn').textContent=mode==='tutorial'?'检查这一小步':'检查答案';updateWorkbenchButtons();}
 function setStatus(text,type=''){$('resultStatus').textContent=text;$('resultStatus').className=type;}
 function startWorker(){
   ready=false;updateButtons();worker=new Worker('./worker.js');
@@ -132,11 +132,11 @@ async function run(check){
   try{
     const result=await rpc({kind:check?'check':'run',sql:$('editor').value,dataset:mode==='tutorial'||exerciseMode==='card'?'campus':active.dataset,exercise:ex});
     if(active.id!==selected||mode!==currentMode||exerciseMode!==selectedExerciseMode)return;
-    actual=check?result.actual:result;resultTab='actual';page=0;
+    actual=check?result.actual:result;resultTab='actual';page=0;recordWorkbench(actual,$('editor').value,check?'检查完整 SQL':'运行完整 SQL');
     if(check){if(result.passed){const list=mode==='bank'?state.passed:state.tutorialPassed;if(!list.includes(active.id))list.push(active.id);save();renderList();}setStatus(result.message,result.passed?'success':'error');}
     else setStatus(`运行成功：${actual.values.length} 行 · ${Math.round(performance.now()-started)} ms${actual.truncated?'（结果已截取前 2000 行）':''}`, 'success');
-    renderResults();
-  }catch(error){if(active.id===selected&&mode===currentMode){actual=null;resultTab='actual';renderResults();setStatus(explainError(error.message),'error');}}
+    renderResults();document.querySelector('.workbench-head').scrollIntoView({block:'nearest',behavior:'instant'});
+  }catch(error){if(active.id===selected&&mode===currentMode){actual=liveCurrent()?.result||null;resultTab='actual';renderResults();setStatus(explainError(error.message)+' 上一张表已保留。','error');}}
   finally{busy=false;updateButtons();}
 }
 $('runBtn').onclick=()=>run(false);$('checkBtn').onclick=()=>run(true);
@@ -145,7 +145,7 @@ function renderResults(){
   const result=resultTab==='actual'?actual:expected;
   if(!result){$('results').innerHTML='<p class="empty">运行后，表格会出现在这里。</p>';$('resultCount').textContent='';$('pageText').textContent='';$('prevPage').disabled=$('nextPage').disabled=true;return;}
   const pages=Math.max(1,Math.ceil(result.values.length/8));page=Math.min(page,pages-1);
-  $('results').innerHTML=makeTable(result.columns,result.values.slice(page*8,page*8+8));
+  $('results').innerHTML=resultTab==='actual'&&liveCurrent()?.result===actual?workbenchTable(result):makeTable(result.columns,result.values.slice(page*8,page*8+8));
   if(result.values.length===0)$('results').innerHTML+='<p class="empty">查询执行成功，没有符合条件的记录。</p>';
   $('resultCount').textContent=`共 ${result.values.length} 行${result.truncated?'（已截取）':''} · 每页 8 行`;$('pageText').textContent=`${page+1} / ${pages}`;$('prevPage').disabled=page===0;$('nextPage').disabled=page===pages-1;
 }
@@ -162,7 +162,7 @@ function useAnswer(answer){if(mode==='tutorial'&&active.practice){rememberDraft(
 function showCards(){
   openModal('语法与函数卡片','<label for="cardSearch">搜索中文或英文，例如“平均”、AVG</label><input id="cardSearch" type="search" placeholder="搜索语法与函数"><div class="dictionary"><nav id="cardList" class="card-list" aria-label="语法卡片"></nav><div id="cardContent"></div></div>');
   function filter(){const query=$('cardSearch').value.trim().toLowerCase(),cards=content.cards.filter(c=>[c.term,c.kind,...c.sections.flat()].join(' ').toLowerCase().includes(query));$('cardList').innerHTML=cards.map(c=>`<button data-card="${content.cards.indexOf(c)}">${escapeHTML(c.term)}</button>`).join('');$('cardContent').innerHTML=cards.length?'':'<p>没有找到，试试其他关键词。</p>';$('modalFooter').replaceChildren();$('cardList').querySelectorAll('button').forEach(b=>b.onclick=()=>choose(content.cards[Number(b.dataset.card)]));if(cards[0])choose(cards[0]);}
-  function choose(card){$('cardContent').innerHTML=card.sections.map(([h,b])=>sectionHTML(h,b)).join('');$('modalFooter').replaceChildren();const b=document.createElement('button');b.textContent='放入示例，运行看看';b.onclick=()=>{rememberDraft();exerciseMode='card';$('dataIntro').hidden=true;$('codePanel').hidden=false;$('editor').value=card.sql;$('practiceTask').hidden=false;$('practiceTask').textContent='语法卡片示例 · 使用校园选课数据。可运行，不参与当前题目的判题。';expected=null;actual=null;resultTab='actual';renderResults();$('expectedTab').disabled=true;updateButtons();$('checkBtn').disabled=true;$('modal').close();toast('示例使用校园选课数据；切换课程可返回原草稿。');};$('modalFooter').append(b);}
+  function choose(card){$('cardContent').innerHTML=card.sections.map(([h,b])=>sectionHTML(h,b)).join('');$('modalFooter').replaceChildren();const b=document.createElement('button');b.textContent='放入示例，运行看看';b.onclick=()=>{rememberDraft();exerciseMode='card';$('dataIntro').hidden=true;$('codePanel').hidden=false;$('editor').value=card.sql;$('practiceTask').hidden=false;$('practiceTask').textContent='语法卡片示例 · 使用校园选课数据。可运行，不参与当前题目的判题。';expected=null;actual=null;resultTab='actual';renderResults();$('expectedTab').disabled=true;updateButtons();$('checkBtn').disabled=true;resetWorkbench();$('modal').close();toast('示例使用校园选课数据；切换课程可返回原草稿。');};$('modalFooter').append(b);}
   $('cardSearch').oninput=filter;filter();
 }
 $('cardsBtn').onclick=()=>content&&showCards();
