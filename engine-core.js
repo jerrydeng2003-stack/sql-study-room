@@ -17,7 +17,8 @@
       const first=statements.next();
       if(first.done)throw new Error('没有找到可运行的 SQL。');
       stmt=first.value;
-      if(!/^\s*(SELECT|WITH|VALUES|EXPLAIN)\b/i.test(stmt.getSQL()))throw new Error('练习区只运行查询，请使用 SELECT 或 WITH。');
+      const firstSQL=stmt.getSQL().replace(/^(?:\s|--[^\n]*(?:\n|$)|\/\*[\s\S]*?\*\/)+/,'');
+      if(!/^(SELECT|WITH|VALUES|EXPLAIN)\b/i.test(firstSQL))throw new Error('练习区只运行查询，请使用 SELECT 或 WITH。');
       const columns=stmt.getColumnNames(),values=[];let truncated=false,size=0;
       while(stmt.step()){
         const row=stmt.get();size+=JSON.stringify(row).length;

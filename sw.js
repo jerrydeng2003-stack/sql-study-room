@@ -1,5 +1,5 @@
-const CACHE='sql-room-web-v1.1.0-neutral';
-const ASSETS=['./','./index.html','./style.css','./app.js','./content.json','./fixtures.json','./worker.js','./engine-core.js','./vendor/sql-wasm.js','./vendor/sql-wasm.wasm','./icon.svg','./manifest.webmanifest'];
+const CACHE='sql-room-web-v2.0.1-traces';
+const ASSETS=['./','./index.html','./style.css','./app.js','./content.json','./fixtures.json','./worker.js','./engine-core.js','./trace-core.js','./visualization.js','./vendor/sql-wasm.js','./vendor/sql-wasm.wasm','./icon.svg','./manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{
   const previous=(await caches.keys()).filter(k=>k.startsWith('sql-room-web-')&&k!==CACHE);
