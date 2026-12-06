@@ -190,4 +190,6 @@ async function init(){
   try{const response=await fetch('./content.json');if(!response.ok)throw new Error('课程加载失败');content=await response.json();$('bankBtn').querySelector('span').textContent=content.questions.length;selectLesson(mode==='tutorial'?state.lastTutorial:state.lastQuestion,true);startWorker();offlineSetup();}
   catch(error){$('fatal').hidden=false;$('fatal').textContent='暂时无法加载课程。请检查网络后刷新页面。'+error.message;$('subtitle').textContent='课程尚未加载完成。';}
 }
-init();
+// Deferred companion scripts must finish before cached content can select a lesson.
+if(document.readyState==='complete')init();
+else document.addEventListener('DOMContentLoaded',init,{once:true});
