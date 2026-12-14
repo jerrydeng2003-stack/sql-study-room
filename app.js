@@ -4,16 +4,17 @@ const escapeHTML=value=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<
 const STORE='sql-room-web-v1';
 let content,active,mode='tutorial',exerciseMode='example',resultTab='actual',actual=null,expected=null,page=0,worker,ready=false,busy=false,requestId=0;
 let pending=new Map(),saveTimer,toastTimer;
-let state={version:1,mode:'tutorial',lastTutorial:'t01',lastQuestion:'q01',drafts:{},passed:[],read:[],tutorialPassed:[],theme:'dark'};
+let state={version:1,mode:'tutorial',lastTutorial:'t01',lastQuestion:'q01',drafts:{},passed:[],read:[],tutorialPassed:[],flagged:[],theme:'dark'};
 function validateState(value){
   if(!value||typeof value!=='object'||value.version!==1)throw new Error('这不是本网页版的进度备份。');
-  const out={...state,drafts:{},passed:[],read:[],tutorialPassed:[]};
-  for(const key of ['passed','read','tutorialPassed']){
+  const out={...state,drafts:{},passed:[],read:[],tutorialPassed:[],flagged:[]};
+  for(const key of ['passed','read','tutorialPassed','flagged']){
+    if(key==='flagged'&&value[key]===undefined)continue;
     if(!Array.isArray(value[key])||!value[key].every(v=>typeof v==='string'&&/^[qt]\d{2}$/.test(v)))throw new Error('进度记录格式不正确。');
     out[key]=[...new Set(value[key])].slice(0,200);
   }
   if(!value.drafts||typeof value.drafts!=='object'||Array.isArray(value.drafts))throw new Error('草稿格式不正确。');
-  for(const [key,text] of Object.entries(value.drafts))if(/^[qt]\d{2}:(example|practice)$/.test(key)&&typeof text==='string'&&text.length<=50000)out.drafts[key]=text;
+  for(const [key,text] of Object.entries(value.drafts))if(/^[qt]\d{2}:(example|practice|practice2)$/.test(key)&&typeof text==='string'&&text.length<=50000)out.drafts[key]=text;
   for(const key of ['lastTutorial','lastQuestion'])if(typeof value[key]==='string')out[key]=value[key];
   out.mode=value.mode==='bank'?'bank':'tutorial';out.theme=value.theme==='light'?'light':'dark';return out;
 }
@@ -23,7 +24,7 @@ function save(){
   try{localStorage.setItem(STORE,JSON.stringify(state));$('draftStatus').textContent='已保存在本浏览器';}
   catch{$('draftStatus').textContent='无法保存，请导出备份';}
 }
-function draftKey(){return active.id+':'+(mode==='bank'?'practice':exerciseMode);}
+function draftKey(){return active.id+':'+(mode==='bank'?'practice':exerciseMode==='practice'?'practice2':exerciseMode);}
 function rememberDraft(){if(active&&exerciseMode!=='card')state.drafts[draftKey()]=$('editor').value;}
 window.addEventListener('pagehide',()=>{rememberDraft();save();});
 function toast(text){clearTimeout(toastTimer);$('toast').textContent=text;$('toast').hidden=false;toastTimer=setTimeout(()=>$('toast').hidden=true,3600);}
@@ -33,14 +34,14 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenu();});
 function lessonItems(){return mode==='tutorial'?content.tutorials:content.questions;}
 function renderList(){
   const all=lessonItems(),done=mode==='tutorial'?state.read:state.passed;
-  $('progressText').textContent=mode==='tutorial'?`已读 ${done.filter(id=>all.some(t=>t.id===id)).length} / ${all.length} 节`:`已通过 ${state.passed.filter(id=>all.some(t=>t.id===id)).length} / ${all.length} 题`;
+  $('progressText').textContent=mode==='tutorial'?`已浏览 ${done.filter(id=>all.some(t=>t.id===id)).length} / ${all.length} 节`:`已通过 ${state.passed.filter(id=>all.some(t=>t.id===id)).length} / ${all.length} 题`;
   const pct=Math.round(done.filter(id=>all.some(t=>t.id===id)).length/all.length*100);$('progressPct').textContent=pct+'%';$('progress').value=pct;
   $('tutorialBtn').classList.toggle('selected',mode==='tutorial');$('bankBtn').classList.toggle('selected',mode==='bank');$('filters').hidden=mode!=='bank';
   const search=$('search').value.toLowerCase().trim(),difficulty=$('difficulty').value,filter=$('progressFilter').value;
-  const items=all.filter(t=>(!search||[t.title,t.group,t.chapter,t.concept,t.pattern,t.id].join(' ').toLowerCase().includes(search))&&(mode==='tutorial'||(!difficulty||t.difficulty===difficulty)&&(!filter||(filter==='done')===state.passed.includes(t.id))));
+  const items=all.filter(t=>(!reviewOnly||state.flagged.includes(t.id))&&(!search||[t.title,t.group,t.chapter,t.concept,t.pattern,t.id].join(' ').toLowerCase().includes(search))&&(mode==='tutorial'||(!difficulty||t.difficulty===difficulty)&&(!filter||(filter==='done')===state.passed.includes(t.id))));
   let group='';$('lessonList').innerHTML=items.map(t=>{
     const name=t.group||t.chapter;let html='';if(name!==group){group=name;html=`<h3 class="group-title">${escapeHTML(name)}</h3>`;}
-    return html+`<button class="lesson-item ${active?.id===t.id?'active':''} ${done.includes(t.id)?'done':''}" data-lesson="${t.id}" ${active?.id===t.id?'aria-current="step"':''}><span class="tick" aria-hidden="true">${done.includes(t.id)?'✓':'○'}</span><span>${t.id.slice(1)} · ${escapeHTML(t.title)}</span></button>`;
+    return html+`<button class="lesson-item ${active?.id===t.id?'active':''} ${done.includes(t.id)?'done':''}" data-lesson="${t.id}" ${active?.id===t.id?'aria-current="step"':''}><span class="tick" aria-hidden="true">${done.includes(t.id)?'✓':'○'}</span><span>${state.flagged.includes(t.id)?'⚑ ':''}${t.id.slice(1)} · ${escapeHTML(t.title)}</span></button>`;
   }).join('')||'<p class="empty">没有找到课程，试试其他关键词。</p>';
   $('lessonList').querySelectorAll('[data-lesson]').forEach(b=>b.onclick=()=>selectLesson(b.dataset.lesson));
 }
@@ -67,7 +68,7 @@ function selectLesson(id,initial=false){
   active=lessonItems().find(t=>t.id===id)||lessonItems()[0];exerciseMode=mode==='tutorial'?'example':'practice';
   if(mode==='tutorial')state.lastTutorial=active.id;else state.lastQuestion=active.id;state.mode=mode;
   $('breadcrumb').textContent=mode==='tutorial'?`零基础教程 / ${active.group}`:`${active.id.toUpperCase()} / ${active.difficulty} / ${content.schemas[active.dataset].name}`;
-  $('title').textContent=active.title;
+  $('title').textContent=active.title;updateFlag();
   $('subtitle').textContent=mode==='tutorial'?'先理解，再运行。每次只学会一件事。':'示例预期结果已准备好；检查答案会再验证另外两组数据。';
   if(mode==='tutorial')$('description').innerHTML=active.sections.map(([h,b])=>sectionHTML(h,b)).join('');
   else $('description').innerHTML=[['业务背景',active.background],['需要完成的任务',active.task],['输出列（从左到右）',active.output_fields.map(([n,m],i)=>`${i+1}. ${n} — ${m}`).join('\n')],['边界与统计口径',active.rules],['如何读懂这个结果',active.example_explanation],['知识点',active.concept]].map(([h,b])=>sectionHTML(h,b)).join('');
@@ -88,7 +89,7 @@ function loadEditor(){
   $('practiceTask').hidden=!(mode==='tutorial'&&exerciseMode==='practice');$('practiceTask').textContent=active.practice?.task||'';
   expected=mode==='bank'?toResult(active.expected):exerciseMode==='practice'?toResult(active.practice.expected):null;
   $('expectedTab').disabled=!expected;actual=null;page=0;resultTab=expected&&mode==='bank'?'expected':'actual';
-  setStatus(mode==='tutorial'&&exerciseMode==='practice'?'只改一小步，再运行看看；预期结果已提前准备好。':'先读懂每一部分，再运行看看。');resetWorkbench();renderResults();updateButtons();
+  updatePracticeReading();setStatus(mode==='tutorial'&&exerciseMode==='practice'?'请从空白写完整 SQL；运行查看结果，再检查答案。':'先读懂每一部分，再运行看看。');resetWorkbench();renderResults();updateButtons();
 }
 function toResult(r){return r?{columns:r.columns,values:r.rows,truncated:r.truncated}:null;}
 function switchExercise(next){if(!active||mode!=='tutorial'||(next==='practice'&&!active.practice))return;rememberDraft();exerciseMode=next;$('dataIntro').hidden=true;$('codePanel').hidden=false;loadEditor();save();}
@@ -106,7 +107,7 @@ $('editor').addEventListener('keydown',e=>{
   if((e.ctrlKey||e.metaKey)&&e.key==='Enter'){e.preventDefault();run(false);}
   if(e.key==='Tab'&&!e.shiftKey){e.preventDefault();const input=e.target;input.setRangeText('    ',input.selectionStart,input.selectionEnd,'end');input.dispatchEvent(new Event('input'));}
 });
-function updateButtons(){$('runBtn').disabled=!ready||busy||!active;$('traceBtn').disabled=$('readingTraceBtn').disabled=!ready||busy||!active;$('checkBtn').disabled=!ready||busy||!active||exerciseMode==='card'||(mode==='tutorial'&&exerciseMode!=='practice');$('checkBtn').textContent=mode==='tutorial'?'检查这一小步':'检查答案';updateWorkbenchButtons();}
+function updateButtons(){$('runBtn').disabled=!ready||busy||!active;$('traceBtn').disabled=$('readingTraceBtn').disabled=!ready||busy||!active;$('checkBtn').disabled=!ready||busy||!active||exerciseMode==='card'||(mode==='tutorial'&&exerciseMode!=='practice');$('checkBtn').textContent=mode==='tutorial'?'检查独立练习':'检查答案';updateWorkbenchButtons();}
 function setStatus(text,type=''){$('resultStatus').textContent=text;$('resultStatus').className=type;}
 function startWorker(){
   ready=false;updateButtons();worker=new Worker('./worker.js');
@@ -121,6 +122,7 @@ function startWorker(){
 function failWorker(message){worker?.terminate();ready=false;for(const task of pending.values()){clearTimeout(task.timer);task.reject(new Error(message));}pending.clear();busy=false;updateButtons();setStatus(message,'error');}
 function rpc(data){return new Promise((resolve,reject)=>{const id=++requestId;pending.set(id,{resolve,reject,timer:setTimeout(()=>{failWorker('查询运行超过 5 秒，已停止。检查 JOIN 条件或缩小查询范围，然后重试。');startWorker();},5000)});worker.postMessage({...data,id});});}
 function explainError(message){
+  if(/no such column:\s*[se]\./i.test(message))return '这条查询里的表别名尚未定义。请在完整 SQL 编辑器一起写 SELECT、FROM students AS s、JOIN enrollments AS e 和 ON 条件；别名不会从上一次运行继承。';
   if(message.includes('no such column:'))return '找不到这列：'+message.split('no such column:')[1].trim()+'。请对照“数据结构”检查拼写。';
   if(message.includes('no such table:'))return '找不到这张表：'+message.split('no such table:')[1].trim()+'。请检查表名。';
   if(message.includes('syntax error'))return '语法还不正确：'+message+'。检查附近的逗号、括号、引号和关键词顺序。';
@@ -193,3 +195,9 @@ async function init(){
 // Deferred companion scripts must finish before cached content can select a lesson.
 if(document.readyState==='complete')init();
 else document.addEventListener('DOMContentLoaded',init,{once:true});
+
+let reviewOnly=false;
+function updateFlag(){if(!active)return;$('flagLesson').textContent=state.flagged.includes(active.id)?'⚑ 还没弄懂 · 点击取消':'⚐ 标记为还没弄懂';$('flagLesson').setAttribute('aria-pressed',String(state.flagged.includes(active.id)));}
+$('flagLesson').onclick=()=>{if(!active)return;state.flagged=state.flagged.includes(active.id)?state.flagged.filter(x=>x!==active.id):[...state.flagged,active.id];save();updateFlag();renderList();};
+$('reviewOnly').onclick=()=>{reviewOnly=!reviewOnly;$('reviewOnly').setAttribute('aria-pressed',String(reviewOnly));renderList();};
+function updatePracticeReading(){if(mode!=='tutorial')return;if(exerciseMode==='practice'){$('description').innerHTML=sectionHTML('独立练习要求',active.practice.task)+sectionHTML('输出列（从左到右）',active.practice.expected.columns.join('、'))+sectionHTML('练习方式','从空白写完整查询。可切换“数据结构”查看字段，运行后检查答案。完整示例和参考答案可在需要时主动打开。');}else $('description').innerHTML=active.sections.map(([h,b])=>sectionHTML(h,b)).join('');}
