@@ -50,11 +50,11 @@ function showCurrentTrace(){
   loadTrace('queryTraceInner',$('editor').value,mode==='tutorial'||exerciseMode==='card'?'campus':active.dataset,null,compare,ex?.ordered||false);
   $('tracePanel').scrollIntoView({block:'nearest',behavior:window.matchMedia('(prefers-reduced-motion:reduce)').matches?'instant':'smooth'});
 }
-$('traceBtn').onclick=showCurrentTrace;$('readingTraceBtn').onclick=showCurrentTrace;$('closeTrace').onclick=()=>$('tracePanel').hidden=true;
+$('traceBtn').onclick=showCurrentTrace;$('readingTraceBtn').onclick=()=>{if(!active)return;if(mode==='tutorial')switchExercise('example');openPracticeDialog();showCurrentTrace();};$('closeTrace').onclick=()=>$('tracePanel').hidden=true;
 function resetTrace(){traceRequest++;traceViews.clear();$('tracePanel').hidden=true;}
 function answerChoices(){
   if(mode==='bank')return active.solutions||[{title:'参考解法',sql:active.answer,idea:active.concept,pitfalls:active.rules}];
-  return [{title:active.practice?'这一小步的参考解法':'完整示例',sql:active.practice?.answer||active.sql,idea:active.explanation,pitfalls:'可以先比较每一步的行数和新增列，再自己改一个地方。'}];
+  return [{title:active.practice?'课程自测参考解法':'完整示例',sql:active.practice?.answer||active.sql,idea:active.explanation,pitfalls:'可以先比较每一步的行数和新增列，再自己改一个地方。'}];
 }
 function showAnswerPanel(index=0){
   if(!active)return;const choices=answerChoices(),choice=choices[index];

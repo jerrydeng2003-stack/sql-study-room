@@ -1,4 +1,4 @@
-const CACHE='sql-room-web-v2.3.0-offline-guides';
+const CACHE='sql-room-web-v2.4.0-course-dialog';
 const ASSETS=['./','./index.html','./style.css','./app.js','./content.json','./fixtures.json','./worker.js','./engine-core.js','./trace-core.js','./visualization.js','./step-core.js','./workbench.js','./learning-help.js','./vendor/sql-wasm.js','./vendor/sql-wasm.wasm','./icon.svg','./manifest.webmanifest'];
 self.addEventListener('install',event=>event.waitUntil(caches.open(CACHE).then(cache=>cache.addAll(ASSETS)).then(()=>self.skipWaiting())));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{

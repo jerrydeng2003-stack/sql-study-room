@@ -29,3 +29,21 @@
 @media(max-width:760px){.workbench-head{flex-direction:row;gap:8px}.workbench-head .eyebrow{display:none}.workbench-head h3{font-size:.9rem}.workbench-head label{white-space:nowrap;gap:5px;flex-wrap:wrap;justify-content:flex-end}.workbench-head select{max-width:110px;font-size:.8rem}.workbench-entry>label{font-size:.85rem}.step-input-row{flex-wrap:nowrap}.step-input-row input{width:auto;flex-basis:auto;padding:9px}.step-input-row button{width:auto;min-height:42px;padding:8px}.workbench-entry #stepHelp{display:none}.step-example-details{margin-top:8px}.result-panel #liveChange{font-size:.8rem}.live-table td,.live-table th{padding:8px 10px}}
 
 #flagLesson{white-space:normal;max-width:190px;font-size:.85rem}#flagLesson[aria-pressed=true],#reviewOnly[aria-pressed=true]{border:1px dashed var(--text);background:var(--code)}#reviewOnly{margin-top:8px;text-align:left}.lesson-heading{flex-wrap:wrap}.lesson-heading>div{flex:1;min-width:180px}
+.study-grid{display:block}
+.reading #description,.reading #schema{max-height:none;overflow:visible}
+.lesson-hint{border-top:1px solid var(--line);padding:14px 0;margin:12px 0}
+.lesson-hint summary,#practiceBody summary{cursor:pointer;font-weight:600}
+#practiceDialog{width:min(1040px,calc(100% - 24px));max-width:none;max-height:92dvh;overflow:hidden;padding:0}
+#practiceDialog[open]{display:flex;flex-direction:column}
+#practiceDialog .modal-header{flex:none}
+#practiceBody{overflow:auto;min-height:0;overscroll-behavior:contain;padding:16px 24px 24px}
+#practiceBody>p{white-space:pre-wrap;margin-top:0}
+#practiceBody>details{margin:9px 0}
+#practiceSchemaContent{max-height:250px;overflow:auto}
+#practiceDialog .practice{display:flex;flex-direction:column;gap:14px;margin-top:12px}
+#practiceDialog #codePanel{order:-1;margin-top:0}
+#practiceDialog #tracePanel{margin-top:0}
+#practiceDialog #practiceTask{display:none}
+#practiceDialog .editor-panel textarea{min-height:150px}
+#practiceDialog .modal-header button{flex-shrink:0;white-space:nowrap}
+@media(max-width:760px){#practiceBody{padding:12px}#practiceDialog .modal-header h2{font-size:1rem}#practiceDialog .editor-panel textarea{min-height:135px}}
